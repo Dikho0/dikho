@@ -15,8 +15,10 @@ import cgLeads from './routes/cgLeads/index.js'
 import users from './routes/users/index.js'
 import me from './routes/me/index.js'
 import assist from './routes/assist/index.js'
+import email from './routes/email/index.js'
 import { maybeDispatchOnRequest } from './services/whatsapp/cgLeadConfirmation.js'
 import { maybeReconcileOnRequest } from './services/whatsapp/reconcile.js'
+import { maybeDispatchCampaignsOnRequest } from './services/email/campaigns.js'
 
 // Root Hono app for everything under /api. Kept separate from src/worker.js
 // so the SPA asset fallback never has to know about API internals.
@@ -52,6 +54,7 @@ export function createApiApp() {
   app.use('*', async (c, next) => {
     maybeDispatchOnRequest(c)   // corporate-gifting confirmation queue (30s)
     maybeReconcileOnRequest(c)  // parked WhatsApp delivery receipts (2 min)
+    maybeDispatchCampaignsOnRequest(c) // approved email campaign batches (30s; only when campaign sending is configured)
     await next()
   })
 
@@ -81,11 +84,11 @@ export function createApiApp() {
   // itself. See routes/avatars/index.js for why the read side is safe.
   app.route('/avatars', avatars)
 
-  // Dashboard routes: require a live session of an active staff member. Both
-  // the bare path and the wildcard are registered: Hono's `/x/*` does not
-  // match `/x`. Each route then checks its own permission (requirePermission).
+  // Dashboard routes: require a live session of an active staff member. Hono's
+  // `/x/*` also matches `/x`, so one registration covers both, and registering
+  // the bare path too would check the session twice on every list request. Each
+  // route then checks its own permission (requirePermission).
   for (const base of ['/contacts', '/campaigns', '/templates', '/cg-leads', '/users', '/me', '/assist']) {
-    app.use(base, requireAuth)
     app.use(`${base}/*`, requireAuth)
   }
   app.route('/contacts', contacts)
@@ -95,6 +98,12 @@ export function createApiApp() {
   app.route('/users', users)
   app.route('/me', me)
   app.route('/assist', assist)
+
+  // Email Hub. Mixed: its provider callbacks (Google OAuth return, Gmail push)
+  // authenticate themselves and are registered before the router's own
+  // requireAuth, which covers every other /email route. The whole module
+  // answers 404 unless EMAIL_HUB_ENABLED=true. See routes/email/index.js.
+  app.route('/email', email)
 
   return app
 }

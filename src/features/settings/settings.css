@@ -1,0 +1,213 @@
+/* Settings: a list of pages on the left, one page on the right. Builds on the
+   CRM layer (src/components/crm/crm.css) for type, tokens and controls. */
+
+.set-shell {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.set-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.set-nav-group {
+  margin: 14px 10px 4px;
+  color: var(--muted);
+  font-size: var(--crm-text-xs);
+  font-weight: 400;
+}
+.set-nav-group:first-child { margin-top: 2px; }
+.set-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--crm-radius-sm);
+  color: var(--text);
+  font-size: var(--crm-text-md);
+  text-decoration: none;
+  transition: background-color 0.12s ease;
+}
+.set-nav-link svg { color: var(--muted); flex: none; }
+.set-nav-link:hover { background: var(--crm-subtle); }
+.set-nav-link.active { background: var(--brand-blue-soft); color: var(--brand-ink); font-weight: 500; }
+.set-nav-link.active svg { color: var(--brand-ink); }
+.set-nav-link .set-nav-out { margin-left: auto; opacity: 0.7; }
+/* Phones only: the list opens each section on its own page. */
+.set-nav-drill { display: none; }
+
+.set-content { min-width: 0; max-width: 780px; }
+.set-back { display: none; }
+
+.set-head { margin: 0 0 16px; }
+.set-head h2 {
+  margin: 0;
+  font-family: var(--crm-font-display);
+  font-size: var(--crm-text-xl);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--crm-strong);
+}
+.set-head p { margin: 2px 0 0; color: var(--muted); font-size: var(--crm-text-md); line-height: 1.5; }
+
+.set-card {
+  margin: 0 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--crm-radius-md);
+  background: var(--surface);
+}
+/* A card's name sits above it in small grey type, as in the mockup. */
+.set-group { margin: 0 0 16px; }
+.set-group > .set-card { margin: 0; }
+.set-group-head { margin: 0 2px 6px; }
+.set-group-title { margin: 0; color: var(--muted); font-size: var(--crm-text-xs); font-weight: 400; }
+.set-group-copy { margin: 1px 0 0; color: var(--muted); font-size: var(--crm-text-xs); line-height: 1.45; }
+.set-card-copy { margin: 3px 0 0; color: var(--muted); font-size: var(--crm-text-sm); line-height: 1.5; }
+
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 9px 14px;
+}
+.set-row + .set-row { border-top: 1px solid var(--line-soft); }
+.set-row-text { min-width: 0; }
+.set-row-title { display: block; color: var(--text); font-size: var(--crm-text-md); font-weight: 400; }
+.set-row-hint { margin-top: 1px; color: var(--muted); font-size: var(--crm-text-sm); line-height: 1.45; }
+.set-row-hint.is-error { color: var(--crm-danger-ink); }
+.set-row-control { flex: none; display: flex; align-items: center; gap: 8px; }
+.set-row-control .crm-select { width: 240px; }
+.set-value { color: var(--text); font-size: var(--crm-text-md); text-align: right; overflow-wrap: anywhere; }
+
+/* Editable rows (Company): the input takes a fixed share on the right. */
+.set-field-row { min-height: 50px; }
+.set-field-control { flex: 0 1 320px; min-width: 0; }
+.set-field-control > * { width: 100%; }
+.set-readout {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--crm-radius-sm);
+  background: var(--crm-subtle);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.set-status { min-height: 20px; margin: -6px 2px 14px; color: var(--muted); font-size: var(--crm-text-sm); }
+.set-status.is-ok { color: var(--crm-success-ink); }
+.set-status.is-error { color: var(--crm-danger-ink); }
+.set-status a { color: var(--brand-ink); font-weight: 500; text-decoration: none; }
+.set-status a:hover { text-decoration: underline; }
+.set-sessions { margin-bottom: 18px; }
+
+/* Unsaved changes on an organization page. */
+.set-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 16px;
+  padding: 8px 10px 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--crm-radius-md);
+  background: var(--surface);
+  box-shadow: var(--crm-shadow-lg);
+  animation: crm-rise-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.set-savebar-text { flex: 1; min-width: 0; color: var(--text); font-size: var(--crm-text-sm); font-weight: 500; }
+
+/* Lists and media. */
+/* Columns rather than a grid, so a short list never leaves a gap beside a
+   long one. The gap under each card is padding on a wrapper: a margin would
+   be dropped at the foot of a column and the media card would touch it. */
+.set-lists { columns: 2; column-gap: 18px; }
+.set-lists-item { padding-bottom: 18px; break-inside: avoid; }
+.set-lists .set-card { margin: 0; }
+.set-list { margin: 0; padding: 0; list-style: none; }
+.set-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 2px 8px 2px 14px;
+}
+.set-list-item + .set-list-item { border-top: 1px solid var(--line-soft); }
+.set-list-item.is-hidden .set-list-value { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+.set-list-value { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-size: var(--crm-text-md); text-overflow: ellipsis; white-space: nowrap; }
+.set-list-actions { display: flex; align-items: center; gap: 2px; opacity: 0.75; transition: opacity 0.12s ease; }
+.set-list-item:hover .set-list-actions,
+.set-list-item:focus-within .set-list-actions { opacity: 1; }
+.set-list-actions .crm-icon-btn { width: 28px; height: 28px; }
+.set-list-add { display: flex; gap: 6px; padding: 8px 10px 8px 14px; border-top: 1px solid var(--line-soft); }
+.set-list-add .crm-input { height: 30px; }
+.set-list-add .crm-btn { height: 30px; }
+.set-color-input {
+  flex: none;
+  width: 40px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--crm-border-strong);
+  border-radius: var(--crm-radius-sm);
+  background: var(--crm-input-bg);
+  cursor: pointer;
+}
+.set-media-group + .set-media-group { border-top: 1px solid var(--line); }
+.set-media-head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px 4px 14px; }
+.set-media-name { flex: 1; min-width: 0; color: var(--crm-strong); font-weight: 500; }
+.set-media .set-list { padding: 0 0 4px 14px; }
+.set-media .set-list-add { padding-left: 28px; border-top: 0; }
+.set-media .set-media-add { padding-left: 14px; border-top: 1px solid var(--line); }
+.set-inline-edit { display: flex; flex: 1; gap: 6px; min-width: 0; }
+.set-inline-edit .crm-input { height: 30px; }
+
+/* Settings answers to the room it has rather than the window's width: with
+   the sidebar open, a tablet leaves it less space than a large phone. */
+.set-page { container: settings / inline-size; }
+.set-content { container: settings-content / inline-size; }
+
+/* No room for the list beside the page: the list becomes a page of its own
+   and each section opens by itself, as on a phone. */
+@container settings (max-width: 819px) {
+  .set-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .set-nav { position: static; }
+  .set-nav-link { height: 44px; }
+  .is-section .set-nav { display: none; }
+  .is-index .set-content { display: none; }
+  /* On the list nothing is open yet, so nothing is highlighted. */
+  .is-index .set-nav-link.active { background: transparent; color: inherit; font-weight: inherit; }
+  .is-index .set-nav-link.active svg { color: var(--muted); }
+  .is-index .set-nav-drill { display: inline-grid; }
+  .set-back { display: inline-flex; margin: 0 0 8px -6px; }
+}
+
+/* Two columns of lists only when each has room. */
+@container settings-content (max-width: 639px) {
+  .set-lists { columns: 1; }
+}
+
+/* A setting's control moves under its name once both no longer fit. */
+@container settings-content (max-width: 539px) {
+  .set-row { flex-direction: column; align-items: stretch; gap: 8px; padding-left: 14px; padding-right: 14px; }
+  .set-field-control { flex-basis: auto; }
+  .set-row-control .crm-select { width: 100%; }
+  .set-row-control .crm-segmented { width: 100%; }
+  .set-row-control .crm-segmented button { flex: 1; }
+  .set-value { text-align: left; }
+}
+
+/* The sessions cards come from User management (users.css); here they sit
+   among Settings cards, so they take the same corners and type. */
+.set-sessions .um-card { border-color: var(--line); border-radius: var(--crm-radius-md); padding: 12px 14px; }
+.set-sessions .um-card h3 { font-size: var(--crm-text-md); font-weight: 500; }

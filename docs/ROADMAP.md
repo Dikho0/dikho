@@ -1,6 +1,6 @@
 # Engineering Roadmap
 
-Last reviewed: 2026-10-05
+Last reviewed: 2026-10-21
 
 This is a directional priority list, not a promise of dates. Keep detailed
 implementation state in a task brief under `docs/tasks/`. Update this file
@@ -45,14 +45,51 @@ deployed; the rollout is in
 ## Then: browser and operational hardening
 
 - [ ] Refactor inline HTML script/style/event requirements *(code ready)*.
-- [ ] Roll out Content Security Policy in report-only mode *(code ready)*, then
-      enforce it with `CSP_MODE=enforce`.
+- [x] Roll out Content Security Policy in report-only mode, then enforce it
+      (enforced by default from 2026-11-22; `CSP_MODE=report-only` rolls back).
 - [ ] Add HSTS, nosniff, Referrer-Policy and Permissions-Policy *(code ready)*.
 - [ ] Minimize PII in logs *(code ready)* and document retention/access.
 - [ ] Write and exercise backup/restore procedures.
 - [ ] Define retention for leads, contacts, webhook events, login events,
       documents and WhatsApp media.
 - [ ] Add deploy smoke tests and an environment health checklist.
+
+## Email Hub
+
+Implemented in the repository behind `EMAIL_HUB_ENABLED` / `VITE_EMAIL_HUB`;
+nothing is applied or deployed. State and rollout:
+[task brief](tasks/2026-10-21-email-hub.md), [ADR 0009](decisions/0009-email-hub.md).
+
+- [ ] Owner review of ADR 0009 and the two migrations; apply them to a staging
+      project and repeat the allow/deny suites there.
+- [ ] Google Cloud: OAuth client (Internal), consent screen, optional Pub/Sub
+      topic and push subscription *(owner action)*.
+- [ ] Amazon SES: verified domain identity (DKIM, SPF, DMARC at the
+      authoritative DNS provider), production access, configuration set, SNS
+      topic to `/api/email/webhooks/ses`, send-only IAM user *(owner action)*.
+- [ ] Pilot with one personal and one shared mailbox; then a first campaign to
+      a small consenting list with `EMAIL_DAILY_CAP` set low.
+- [ ] A reliable scheduler (for example `pg_cron` + `pg_net` calling
+      `/api/email/jobs/run`) before scheduled campaigns or automations are
+      relied on for timing.
+- [ ] Automations (follow-ups, reminders) on that scheduler; not built.
+- [ ] Move the remaining Brevo users (the device-check Edge Function's alert
+      email) to SES, then retire Brevo.
+
+## Android app
+
+V1.1.0 built and tested on emulators, not yet distributed. See `docs/ANDROID.md`.
+
+- [ ] Owner: create the production signing key and back it up.
+- [ ] Owner: apply D1 migration 0013, then deploy the API, web app and APK, in that order.
+- [ ] Owner: decide the update address, then approve deploying the update Worker.
+- [ ] Add `public/.well-known/assetlinks.json` once the production key exists.
+- [ ] Test on real phones, including a low-end one, and with a real staff sign-in.
+- [ ] Owner: get a D-U-N-S number and register `in.dikho.crm` under Android
+      developer verification before the global rollout in 2027.
+- [ ] Push notifications for inbound WhatsApp messages (Firebase, Worker change).
+- [ ] Move the remaining modules native, one at a time (owner's decision, ADR 0012).
+- [ ] Google Play: Play Console account, who holds the signing key, privacy policy.
 
 ## Product evolution
 

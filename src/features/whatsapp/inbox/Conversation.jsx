@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { MessageBubble } from './MessageBubble'
 import { Composer } from './Composer'
 import { Avatar } from './Avatar'
-import { ChatMenu } from './ChatActions'
+import { ActionIcon, ChatMenu } from './ChatActions'
 import { ComposeDialog } from './SendDialogs'
 import { canForward, canReactTo, foldReactions, indexByWamid, snippet } from './messageModel'
 import { displayName, formatDaySeparator, parseWaDate, sessionMsLeft, formatCountdown } from './inboxUtils'
@@ -39,7 +39,7 @@ function buildRows(messages) {
    --chat-* palette, because that is the part agents read all day. */
 export function Conversation({
   conversation, messages, loading, hasMore, loadingOlder, onLoadOlder, onSendText, onSendMedia, onOpenMedia, onUploadAvatar, infoOpen, onToggleInfo,
-  onChatAction, onCompose, onMessageAction, notice,
+  onChatAction, onCompose, onMessageAction, notice, onBack,
 }) {
   const { can } = useAccess()
   const canReply = can('inbox.reply')
@@ -154,12 +154,12 @@ export function Conversation({
   if (!conversation) {
     return (
       <div className="flex h-full flex-1 flex-col items-center justify-center bg-page px-6 text-center">
-        <div className="mb-5 grid h-20 w-20 place-items-center rounded-full bg-inbox-chip text-brand">
+        <div className="mb-5 grid h-20 w-20 place-items-center rounded-full bg-inbox-chip text-brand-ink">
           <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20.4 11.8a8.3 8.3 0 0 1-12.4 7.2l-4.5 1.2 1.3-4.4A8.3 8.3 0 1 1 20.4 11.8Z" />
           </svg>
         </div>
-        <p className="text-[15.5px] font-semibold text-ink">WhatsApp Inbox</p>
+        <p className="text-[15.5px] font-medium text-ink">WhatsApp Inbox</p>
         <p className="mt-1.5 max-w-[16rem] text-[13px] leading-relaxed text-muted">
           Pick a conversation on the left to read the thread and reply.
         </p>
@@ -215,11 +215,22 @@ export function Conversation({
   const currentPin = pinned.length ? pinned[pinIndex % pinned.length] : null
 
   return (
-    <div className="chat-canvas relative flex h-full flex-1 flex-col">
+    <div className="chat-canvas relative flex h-full min-w-0 flex-1 flex-col">
       {/* Header — 64px to match the list header across the divider. */}
-      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-inbox-divider bg-surface px-4">
+      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-inbox-divider bg-surface px-4 max-md:gap-2 max-md:pl-1">
+        {/* Phones show one pane at a time, so the thread needs a way back to
+            the list. Wider screens have the list beside it and no button. */}
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to chats"
+          title="Back to chats"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-inbox-control md:hidden"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
         <div className="relative shrink-0">
-          <Avatar name={conversation.wa_name || conversation.contact_name} phone={conversation.phone} avatarUrl={conversation.avatar_url} size={40} />
+          <Avatar name={conversation.wa_name || conversation.contact_name} phone={conversation.phone} avatarUrl={conversation.avatar_url} size={36} />
           <button
             type="button"
             title="Set photo"
@@ -244,7 +255,7 @@ export function Conversation({
           title={infoOpen ? 'Hide contact details' : 'Show contact details'}
           className="-ml-2 min-w-0 flex-1 rounded-xl px-2 py-1 text-left transition-colors hover:bg-inbox-control"
         >
-          <div className="truncate text-[14.5px] font-semibold leading-tight text-ink">{displayName(conversation)}</div>
+          <div className="truncate text-[14.5px] font-medium leading-tight text-ink">{displayName(conversation)}</div>
           <div className="truncate text-[12.5px] text-muted">+{conversation.phone}</div>
         </button>
 
@@ -258,7 +269,7 @@ export function Conversation({
           aria-pressed={search !== null}
           onClick={() => setSearch((v) => (v === null ? '' : null))}
           className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors
-            ${search !== null ? 'bg-inbox-chip text-brand' : 'text-muted hover:bg-inbox-control hover:text-ink'}`}
+            ${search !== null ? 'bg-inbox-chip text-brand-ink' : 'text-muted hover:bg-inbox-control hover:text-ink'}`}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
         </button>
@@ -302,7 +313,7 @@ export function Conversation({
           )}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6z" /><path d="M12 16v5" /></svg>
           <span className="min-w-0 flex-1">
-            <span className="block text-[11.5px] font-semibold uppercase tracking-[.3px] text-muted">Pinned{pinned.length > 1 ? ` · ${(pinIndex % pinned.length) + 1} of ${pinned.length}` : ''}</span>
+            <span className="block text-[12px] text-muted">Pinned{pinned.length > 1 ? ` · ${(pinIndex % pinned.length) + 1} of ${pinned.length}` : ''}</span>
             <span className="block truncate text-[13px] text-ink">{snippet(currentPin)}</span>
           </span>
         </button>
@@ -420,7 +431,7 @@ export function Conversation({
         {msLeft > 0 && !matches && !blocked && (
           <div className="flex justify-center pt-3">
             <span className={`${CANVAS_CHIP} max-w-[78%] text-center leading-relaxed`}>
-              Replies are open for <b className="font-semibold text-chat-text">{formatCountdown(msLeft)}</b>. After that, only approved templates can be sent.
+              Replies are open for <b className="font-medium text-chat-text">{formatCountdown(msLeft)}</b>. After that, only approved templates can be sent.
             </span>
           </div>
         )}
@@ -445,7 +456,7 @@ export function Conversation({
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
           {unseen > 0 && (
-            <span className="absolute -top-1.5 -right-1 flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-chat-accent px-1.5 text-[11px] font-bold leading-none text-chat-on-accent">
+            <span className="absolute -top-1.5 -right-1 flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-chat-accent px-1.5 text-[11px] font-medium leading-none text-chat-on-accent">
               {unseen > 99 ? '99+' : unseen}
             </span>
           )}
@@ -465,7 +476,7 @@ export function Conversation({
             <button
               type="button"
               onClick={() => onChatAction?.('unblock')}
-              className="shrink-0 rounded-full bg-brand px-4 py-1.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+              className="shrink-0 rounded-full bg-brand px-4 py-1.5 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
             >
               Unblock
             </button>
@@ -473,6 +484,16 @@ export function Conversation({
         </div>
       ) : canReply
         ? (
+          <>
+          {Boolean(conversation.opted_out) && (
+            <div role="status" className="mx-3 mt-2 flex shrink-0 items-start gap-2 rounded-xl border border-tint-danger-line bg-tint-danger px-3.5 py-2.5 text-[12.5px] leading-snug text-danger">
+              <ActionIcon action="block" className="mt-px h-3.5 w-3.5 shrink-0" />
+              <span>
+                <strong>Opted out.</strong> This person replied STOP and asked not to get updates. Do not send offers or
+                templates; reply only if they asked you something. If they reply START, they are opted back in.
+              </span>
+            </div>
+          )}
           <Composer
             conversation={conversation}
             onSendText={async (body) => { await onSendText(body, replyTo?.id); setReplyTo(null) }}
@@ -484,6 +505,7 @@ export function Conversation({
             replyMine={replyTo?.direction === 'outbound'}
             onCancelReply={() => setReplyTo(null)}
           />
+          </>
         )
         : <p className="inbox-readonly-note">You can read conversations, but your access does not include replying.</p>}
 

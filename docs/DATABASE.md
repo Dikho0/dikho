@@ -1,6 +1,6 @@
 # Database and Storage Guide
 
-Last updated: 2026-10-05
+Last updated: 2026-10-21
 
 Dikho uses two databases for different responsibilities:
 
@@ -27,7 +27,8 @@ session. PostgreSQL RLS is therefore a primary security boundary.
 | --- | --- | --- |
 | CRM | `clients`, `vendors`, `vendor_addresses` | Client/vendor master records |
 | Reference data | `media`, `sub_media`, `vendor_media` | Advertising categories |
-| Sales/procurement | `salesorders`, `salesorder`, `salesorderdocument`, `purchaseorders` | Orders and line items across schema generations |
+| Settings | `organization_settings`, `option_lists`, `staff_members.preferences` | Display formats, dropdown values and each person's preferences |
+| Sales/procurement | `salesorders`, `salesorder`, `salesorderdocument`, `purchaseorders` | Orders and line items across schema generations. The app reads and writes sales **and** purchase orders in `salesorder` (a row with `vendor_address_id` is a purchase order, as the RLS policies assume) and their lines in `salesorderdocument`. `purchaseorders` is a flattened, all-text table from an older generation; nothing writes to it and the app no longer reads it. |
 | Finance | `organization_profiles`, `invoices`, `invoice_lines`, `payments`, `payment_allocations`, `invoice_sequences`, `document_events` | Invoice/payment lifecycle and audit events |
 | Public intake | `cg_leads` and public-write RPCs | Corporate-gifting leads and vendor registration |
 | Login audit | `user_devices`, `login_events` | Per-user device and sign-in records |
@@ -90,7 +91,7 @@ anonymous execution would bypass that control.
 `template_permissions`, `role_permissions`, `staff_permission_overrides`,
 `staff_sessions` and `audit_log` have no table privileges for `anon` or
 `authenticated`. The browser reaches them only through `my_access()`,
-`touch_session()` and `set_my_theme()`; everything else goes through the API
+`touch_session()`, `set_my_theme()` and `set_my_preferences()`; everything else goes through the API
 Worker into the `um_*` functions (service role only), which hold the
 escalation rules and write `audit_log` in the same transaction.
 
@@ -115,6 +116,77 @@ escalation rules and write `audit_log` in the same transaction.
 
 Avoid new sensitive policies using unconditional `USING (true)` or
 `WITH CHECK (true)`.
+
+### Settings tables
+
+Migration `20261028120000_settings.sql`, applied 2026-10-28.
+
+- `organization_settings` (one row: the date format and number style screens
+  use) and `option_lists` (dropdown values, seeded with the values that were
+  fixed in code) follow the user-management pattern: RLS on, the restrictive
+  "staff members only" policy, no privileges for `anon` or `authenticated`.
+  Staff read both through `get_settings()`. Changes go through SECURITY
+  DEFINER functions that require `settings.manage` and write `audit_log`.
+- `staff_members.preferences` (jsonb, at most 2 KB) holds a person's table
+  density, rows per page and start page. `set_my_preferences()` accepts only
+  those keys and values, and `my_access()` returns them.
+- List values are never deleted or renamed, because orders store the value
+  text: a value is hidden instead and records that have it keep it.
+- `media.hidden` and `sub_media.hidden` take a value out of pickers without
+  deleting it (vendors point at media by id). `save_media()` and
+  `save_sub_media()` add, rename and hide; neither table has a direct write
+  policy.
+- Company details stay in `organization_profiles`, read and written through
+  `get_organization_profile()` and `update_organization_profile()`. The bank
+  account number is masked in the audit log.
+- Until the migration is applied the dashboard uses the built-in values: it
+  treats PostgREST's PGRST202 (function not found) as "not there yet".
+
+### Email Hub tables (not yet applied)
+
+Migrations `20261021120000_email_hub_mailboxes.sql` and
+`20261021130000_email_hub_campaigns.sql` are in the repository only. They
+follow the user-management pattern: RLS on, the restrictive "staff members
+only" policy, no privileges for `anon` or `authenticated`, and every rule in
+`em_*` SECURITY DEFINER functions (`search_path = ''`, qualified names,
+`EXECUTE` for `service_role` only) called by the API Worker with the
+authenticated person as `p_actor`. Changes are written to `audit_log` in the
+same transaction. Design: [ADR 0009](decisions/0009-email-hub.md).
+
+| Table | Holds | Does not hold |
+| --- | --- | --- |
+| `email_accounts`, `email_account_members` | Connected mailboxes and who may use each (viewer, responder, manager, admin) | |
+| `email_oauth_credentials` | One refresh token per mailbox, encrypted by the Worker (AES-256-GCM) | Access tokens, plaintext tokens |
+| `email_oauth_states` | Hash of a pending OAuth state and its PKCE verifier; one use, ten minutes | The state itself |
+| `email_threads` | Thread metadata: subject, participants, dates, labels, unread, attachment flag, Dikho assignee and status | Message bodies, attachments, raw MIME |
+| `email_thread_notes`, `email_thread_links` | Internal notes; links to clients, vendors and leads | |
+| `email_mailbox_sends` | Composer send ids, so a repeated submit sends nothing (kept 30 days) | Content |
+| `email_preferences` | Per address: marketing consent and how it was given, unsubscribes, suppression | |
+| `email_delivery_events` | Normalized SES events, deduplicated by SNS message id (kept 180 days) | Raw payloads, addresses |
+| `email_templates`, `email_template_versions` | Templates and every saved version | |
+| `email_campaigns`, `email_campaign_recipients` | Campaigns, their snapshot and approval hashes, and the frozen recipient list with each outcome | |
+| `email_send_budget` | Campaign emails per UTC day | Addresses |
+| `email_provider_messages` | Hostinger mailboxes only: per message, folder, UID, Message-ID, In-Reply-To, date, subject, sender, recipients, attachment names and ids, read and flagged state; conversations are derived from it | Message bodies, attachment content |
+| `email_mailbox_budget` | Campaign emails per sender mailbox per UTC day | Addresses |
+
+Migration `20261027120000_email_hub_providers.sql` ([ADR 0010](decisions/0010-email-hub-providers.md))
+adds the last two tables, `email_accounts.provider` = `hostinger`,
+`provider_account_id` (the Hostinger resource id, taken only from Hostinger's
+`GET /me`), the per-mailbox campaign settings (`campaign_sender`,
+`campaign_daily_cap`, `campaign_cooldown_until`) and
+`email_campaigns.sender_account_id`. It changes no existing row; functions
+whose parameters grew default to their previous behaviour. Apply it before the
+API that uses it. Not yet applied.
+
+Removing a mailbox deletes its cached metadata, notes and links (cascade);
+disconnecting deletes only the token. Message content stays in Gmail.
+Campaign recipient rows are the record of who was sent what, so a campaign
+that has started cannot be edited, only duplicated.
+
+`scripts/db/verify-local.sh` applies every migration to a throwaway local
+PostgreSQL with Supabase stand-ins and runs `supabase/tests/*.sql`, which
+include allow and deny cases for all three email migrations
+([Testing](TESTING.md)).
 
 ### Finance invariants
 
@@ -254,6 +326,9 @@ rollout so the old client is not cut off before the new server path is live.
 
 `staff_sessions` (sign-in IP, approximate city, device) is purged after 180
 days, each time the same person signs in again. `audit_log` is kept.
+Email Hub: OAuth states expire after ten minutes, composer send ids after 30
+days and SES delivery events after 180 days (each pruned on the next write);
+cached thread metadata is kept until its mailbox is removed.
 
 Define retention for webhook ledgers, login events, failed outbox rows, imported
 contacts, WhatsApp media and orphan documents. Logs and operational tables

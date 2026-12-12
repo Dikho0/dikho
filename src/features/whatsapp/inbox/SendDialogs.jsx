@@ -46,11 +46,11 @@ function LocationForm({ input, set }) {
   const [link, setLink] = useState('')
   return (
     <>
-      <Field label="Google Maps link" value={link} placeholder="Paste a link to fill in the coordinates"
+      <Field label="Google Maps link" value={link} hint="Paste a link and the coordinates fill in."
         onChange={(v) => { setLink(v); const c = coordsFromLink(v); if (c) set(c) }} />
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Latitude" required value={input.latitude ?? ''} onChange={(v) => set({ latitude: v })} placeholder="18.5204" />
-        <Field label="Longitude" required value={input.longitude ?? ''} onChange={(v) => set({ longitude: v })} placeholder="73.8567" />
+        <Field label="Latitude" required value={input.latitude ?? ''} onChange={(v) => set({ latitude: v })} />
+        <Field label="Longitude" required value={input.longitude ?? ''} onChange={(v) => set({ longitude: v })} />
       </div>
       <Field label="Place name" max={100} value={input.name ?? ''} onChange={(v) => set({ name: v })} />
       <Field label="Address" max={300} value={input.address ?? ''} onChange={(v) => set({ address: v })} />
@@ -62,7 +62,7 @@ function ContactForm({ input, set }) {
   return (
     <>
       <Field label="Name" required max={100} value={input.name ?? ''} onChange={(v) => set({ name: v })} />
-      <Field label="Phone number" required max={30} value={input.phone ?? ''} onChange={(v) => set({ phone: v })} placeholder="+91 98000 00000" />
+      <Field label="Phone number" required max={30} value={input.phone ?? ''} onChange={(v) => set({ phone: v })} />
       <Field label="Email" max={120} type="email" value={input.email ?? ''} onChange={(v) => set({ email: v })} />
       <Field label="Company" max={100} value={input.company ?? ''} onChange={(v) => set({ company: v })} />
     </>
@@ -100,7 +100,7 @@ function ListForm({ input, set }) {
   return (
     <>
       <Decorations input={input} set={set} bodyMax={4096} />
-      <Field label="List button label" required max={20} value={input.button ?? ''} onChange={(v) => set({ button: v })} placeholder="See options" />
+      <Field label="List button label" required max={20} value={input.button ?? ''} onChange={(v) => set({ button: v })} />
       <Field label="Section title" max={24} value={input.sectionTitle ?? ''} onChange={(v) => set({ sectionTitle: v })} />
       <div className="grid gap-2">
         {rows.map((r, i) => (
@@ -129,8 +129,8 @@ function CtaForm({ input, set }) {
   return (
     <>
       <Decorations input={input} set={set} />
-      <Field label="Button label" required max={20} value={input.label ?? ''} onChange={(v) => set({ label: v })} placeholder="Open" />
-      <Field label="Link" required value={input.url ?? ''} onChange={(v) => set({ url: v })} placeholder="https://" />
+      <Field label="Button label" required max={20} value={input.label ?? ''} onChange={(v) => set({ label: v })} />
+      <Field label="Link" required value={input.url ?? ''} onChange={(v) => set({ url: v })} />
     </>
   )
 }
@@ -196,7 +196,7 @@ function TemplateForm({ input, set, setReady }) {
           ))}
           <div className="rounded-xl bg-chat-canvas p-3">
             <div className="max-w-[90%] rounded-bubble bg-chat-bubble-out px-[9px] py-[5px] text-[13.5px] leading-[19px] text-chat-bubble-out-text shadow-bubble">
-              {chosen.headerText && <p className="m-0 font-semibold">{chosen.headerText}</p>}
+              {chosen.headerText && <p className="m-0 font-medium">{chosen.headerText}</p>}
               <p className="m-0 whitespace-pre-wrap">{preview}</p>
               {chosen.footerText && <p className="m-0 mt-0.5 text-[12px] opacity-70">{chosen.footerText}</p>}
             </div>
@@ -280,10 +280,10 @@ export function ComposeDialog({ kind, conversation, onSend, onClose }) {
         aria-labelledby="compose-title"
         onSubmit={send}
         onMouseDown={(e) => e.stopPropagation()}
-        className="flex max-h-[min(720px,calc(100vh-32px))] w-full max-w-[480px] flex-col rounded-2xl border border-line bg-surface shadow-[0_17px_50px_rgba(11,20,26,0.19)]"
+        className="flex max-h-[min(720px,calc(100dvh-32px))] w-full max-w-[480px] flex-col rounded-2xl border border-line bg-surface shadow-[0_17px_50px_rgba(11,20,26,0.19)]"
       >
         <div className="border-b border-line px-6 pb-3 pt-5">
-          <h2 id="compose-title" className="m-0 text-[17px] font-semibold text-ink">{TITLES[kind]}</h2>
+          <h2 id="compose-title" className="m-0 text-[17px] font-medium text-ink">{TITLES[kind]}</h2>
           <p className="m-0 mt-0.5 text-[12.5px] text-muted">To {displayName(conversation)}</p>
         </div>
         <div ref={firstRef} className="inbox-scroll grid min-h-0 flex-1 gap-3 overflow-y-auto px-6 py-4">
@@ -299,9 +299,9 @@ export function ComposeDialog({ kind, conversation, onSend, onClose }) {
         </div>
         <div className="flex justify-end gap-2 border-t border-line px-6 py-3.5">
           <button type="button" onClick={onClose} disabled={busy}
-            className="h-9 rounded-full border border-line px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-inbox-control disabled:opacity-50">Cancel</button>
+            className="h-9 rounded-full border border-line px-4 text-[13px] font-medium text-ink transition-colors hover:bg-inbox-control disabled:opacity-50">Cancel</button>
           <button type="submit" disabled={busy || !ready}
-            className="h-9 rounded-full border-0 bg-brand px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50">
+            className="h-9 rounded-full border-0 bg-brand px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50">
             {busy ? 'Sending…' : 'Send'}
           </button>
         </div>

@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { AccessContext, canOpen } from '../lib/access'
+import { AccessContext, canOpen, EMAIL_HUB_BUILD } from '../lib/access'
 import { useLiveAssist } from '../features/live-assist/liveAssistContext'
 
 /* Outlined 24px glyphs on a shared 1.7 stroke, so the rail reads as one set.
@@ -16,6 +16,13 @@ function SidebarIcon({ name, size = 20 }) {
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
         <path d="M20.4 11.8a8.3 8.3 0 0 1-12.4 7.2l-4.5 1.2 1.3-4.4A8.3 8.3 0 1 1 20.4 11.8Z" />
         <path d="M9.3 8.9c.25-.33.72-.3.88.08l.6 1.36c.1.23.06.5-.12.67l-.45.44a6.3 6.3 0 0 0 2.5 2.5l.44-.45c.17-.18.44-.22.67-.12l1.36.6c.38.16.41.63.08.88a2.5 2.5 0 0 1-2 .43 7.4 7.4 0 0 1-4.4-4.4 2.5 2.5 0 0 1 .44-1.99Z" />
+      </svg>
+    ),
+
+    mail: (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="5" width="18" height="14" rx="2.4" />
+        <path d="m3.6 7.2 7.3 5.3a1.9 1.9 0 0 0 2.2 0l7.3-5.3" />
       </svg>
     ),
 
@@ -174,6 +181,32 @@ function SidebarIcon({ name, size = 20 }) {
         <path d="m14.2 9.3 2.7 2.7-2.7 2.7" />
       </svg>
     ),
+    /* Phone top bar: opens the drawer, and closes it from inside. */
+    menu: (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </svg>
+    ),
+    close: (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    ),
+    /* Email consent: a shield with a tick. */
+    consent: (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3.2 5 6v5.4c0 4.3 3 7.6 7 9.4 4-1.8 7-5.1 7-9.4V6Z" />
+        <path d="m8.9 12.1 2.2 2.2 4-4.2" />
+      </svg>
+    ),
+    /* Email analytics: a rising line over a baseline. */
+    trend: (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3.6 20.2h16.8" />
+        <path d="m4.6 15.8 4.6-4.8 3.6 3.2 6.6-7.2" />
+        <path d="M15.2 7h4.2v4.2" />
+      </svg>
+    ),
     settings: (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="3" />
@@ -207,13 +240,13 @@ function SidebarIcon({ name, size = 20 }) {
   return icons[name] || null
 }
 
-/* Five 34px rows plus the panel's 6px padding. Used to keep the hover panel
-   on screen when the group sits near the bottom of a short window, and to
-   line its first row up with the rail button that opened it. */
+/* A group's rows (34px each) plus the panel's 6px padding. Used to keep the
+   hover panel on screen when the group sits near the bottom of a short
+   window, and to line its first row up with the rail button that opened it. */
 const FLYOUT_PAD = 6
 const FLYOUT_ITEM_H = 34
 const FLYOUT_BORDER = 1        // .sidebar-flyout's 1px border, top and bottom
-const FLYOUT_H = FLYOUT_BORDER * 2 + FLYOUT_PAD * 2 + FLYOUT_ITEM_H * 5
+const flyoutHeight = (rows) => FLYOUT_BORDER * 2 + FLYOUT_PAD * 2 + FLYOUT_ITEM_H * rows
 
 /* Must match the .is-leaving animations in index.css: the panel stays mounted
    for this long after it is dismissed so it can animate out. */
@@ -230,10 +263,23 @@ const WHATSAPP_ITEMS = [
   { to: '/whatsapp/templates', label: 'Templates', icon: 'template' },
 ]
 
-function WhatsAppGroup({ items, collapsed, onNavigate, onShowTip, onHideTip, onOpenFlyout, onCloseFlyout }) {
+// The Email Hub's pages; shown only in builds with VITE_EMAIL_HUB=true.
+const EMAIL_ITEMS = [
+  { to: '/email', label: 'Overview', icon: 'pulse', end: true },
+  { to: '/email/inbox', label: 'Inbox', icon: 'inbox' },
+  { to: '/email/campaigns', label: 'Campaigns', icon: 'megaphone' },
+  { to: '/email/templates', label: 'Templates', icon: 'template' },
+  { to: '/email/consent', label: 'Consent', icon: 'consent' },
+  { to: '/email/analytics', label: 'Analytics', icon: 'trend' },
+  { to: '/email/settings', label: 'Settings', icon: 'settings' },
+]
+
+/* One module with sub-pages (WhatsApp, Email): a disclosure row on the open
+   rail, a hover flyout on the collapsed one. */
+function NavGroup({ label, icon, base, badge, badgeTone, items, collapsed, onNavigate, onShowTip, onHideTip, onOpenFlyout, onCloseFlyout }) {
   const { pathname } = useLocation()
   const panelRef = useRef(null)
-  const sectionActive = pathname.startsWith('/whatsapp')
+  const sectionActive = pathname === base || pathname.startsWith(`${base}/`)
   // Closed by default: the five sub-items only appear once the group is opened.
   // It opens itself on the way *into* the section (deep link, or a link from
   // another page), but never forces itself back open afterwards, so the
@@ -279,7 +325,7 @@ function WhatsAppGroup({ items, collapsed, onNavigate, onShowTip, onHideTip, onO
      click read as dead up there. */
   function handleTrigger(e) {
     if (collapsed) {
-      onOpenFlyout?.(e)
+      onOpenFlyout?.(e, items)
       return
     }
     setOpen((v) => !v)
@@ -300,24 +346,24 @@ function WhatsAppGroup({ items, collapsed, onNavigate, onShowTip, onHideTip, onO
         className={`nav-item${sectionActive ? ' active' : ''}${!collapsed && open && !sectionActive ? ' is-open' : ''}`}
         onClick={handleTrigger}
         aria-expanded={open}
-        data-tip="WhatsApp"
-        onMouseEnter={collapsed ? onOpenFlyout : onShowTip}
+        data-tip={label}
+        onMouseEnter={collapsed ? (e) => onOpenFlyout?.(e, items) : onShowTip}
         onMouseLeave={collapsed ? onCloseFlyout : onHideTip}
       >
-        <span className="nav-icon"><SidebarIcon name="whatsapp" size={20} /></span>
+        <span className="nav-icon"><SidebarIcon name={icon} size={20} /></span>
         {/* "WhatsApp" everywhere this control appears — label, rail tooltip and
             flyout header. The formal name needs 137px and the row leaves less
             than that for label *and* badge, so it truncated to "WhatsApp
             Marketi..."; having the tooltip and panel then say the longer name
             just made one control answer to two. Page titles still read
             "WhatsApp Marketing". */}
-        <span className="nav-label">WhatsApp</span>
+        <span className="nav-label">{label}</span>
         {/* WhatsApp green (#25d366, the same value as .wa-mark), so the badge
             belongs to the module it sits on rather than to the brand blue used
             for the active nav state. The green only works as text on the dark
             sidebar — on white it is 1.98:1 — so light mode uses a deeper green
             of the same family over the same tint. */}
-        <span className="nav-badge">Beta</span>
+        {badge && <span className={`nav-badge${badgeTone === 'brand' ? ' nav-badge-brand' : ''}`}>{badge}</span>}
         <span className={`nav-caret${open ? ' is-open' : ''}`}>
           <SidebarIcon name="caret" />
         </span>
@@ -374,9 +420,8 @@ function readAccount(session, staffName) {
   return { name, initials, avatarUrl: meta.avatar_url || meta.picture || '' }
 }
 
-/* Bottom of the rail: avatar + name, with the settings gear beside it — and
-   above it once collapsed. The popover holds log out and nothing else;
-   settings already has a permanent control right here. */
+/* Bottom of the rail: Ask for help, then avatar + name. The popover holds
+   log out and nothing else; Settings is in the list above. */
 function SidebarAccount({ collapsed, session, onLogout, onShowTip, onHideTip }) {
   const access = useContext(AccessContext)
   const liveAssist = useLiveAssist()
@@ -490,16 +535,6 @@ function SidebarAccount({ collapsed, session, onLogout, onShowTip, onHideTip }) 
             : <span className="sidebar-avatar" aria-hidden="true">{initials}</span>}
           <span className="sidebar-account-name nav-label">{name}</span>
         </button>
-        <NavLink
-          to="/settings"
-          className={({ isActive }) => `sidebar-account-settings${isActive ? ' active' : ''}`}
-          data-tip="Settings"
-          onMouseEnter={onShowTip}
-          onMouseLeave={onHideTip}
-          aria-label="Settings"
-        >
-          <SidebarIcon name="settings" size={19} />
-        </NavLink>
       </div>
     </div>
   )
@@ -598,21 +633,32 @@ export function Sidebar({ collapsed, onToggle, onOverlayClick, onLogout, session
   const access = useContext(AccessContext)
   const allowed = (item) => canOpen(access, item.to)
   const whatsappItems = WHATSAPP_ITEMS.filter(allowed)
+  const emailItems = EMAIL_HUB_BUILD ? EMAIL_ITEMS.filter(allowed) : []
+  // `placeholder` pages render only "This section will be added next." They
+  // stay out of the menu until they are built: half the menu leading nowhere
+  // (Dashboard first of all) cost a click each time and taught people the
+  // menu could not be trusted. The routes remain, so old links still resolve.
+  // Drop the flag when a page ships.
   const allItems = [
-    { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', placeholder: true },
     { to: '/clients', label: 'Clients', icon: 'clients' },
     { to: '/leads', label: 'Leads', icon: 'leads' },
+    { to: '/sales-orders', label: 'Sales orders', icon: 'so' },
     { to: '/vendors', label: 'Vendors', icon: 'vendors' },
-    { to: '/sales-orders', label: 'Sales Orders', icon: 'so' },
-    { to: '/purchase-orders', label: 'Purchase Orders', icon: 'po' },
-    { to: '/invoices', label: 'Invoice Notification', icon: 'invoice' },
-    { to: '/advance-payments', label: 'Advance Payment Receipt', icon: 'advance' },
-    { to: '/payment-receipts', label: 'Payment Receipt', icon: 'receipt' },
-    { to: '/payment-requests', label: 'Payment Request', icon: 'paymentrequest' },
-    { to: '/courier', label: 'Document Courier', icon: 'courier' },
-    { to: '/users', label: 'User Management', icon: 'users' },
+    { to: '/purchase-orders', label: 'Purchase orders', icon: 'po' },
+    { to: '/invoices', label: 'Invoice Notification', icon: 'invoice', placeholder: true },
+    { to: '/advance-payments', label: 'Advance Payment Receipt', icon: 'advance', placeholder: true },
+    { to: '/payment-receipts', label: 'Payment Receipt', icon: 'receipt', placeholder: true },
+    { to: '/payment-requests', label: 'Payment Request', icon: 'paymentrequest', placeholder: true },
+    { to: '/courier', label: 'Document Courier', icon: 'courier', placeholder: true },
   ]
-  const items = allItems.filter(allowed)
+  const items = allItems.filter((item) => !item.placeholder && allowed(item))
+  // Below the messaging groups, as in the agreed layout: selling, buying,
+  // messaging, then the admin pages. Settings opens for everyone.
+  const adminItems = [
+    { to: '/users', label: 'Users', icon: 'users' },
+    { to: '/settings', label: 'Settings', icon: 'settings' },
+  ].filter(allowed)
 
   const navRef = useRef(null)
   const fade = useEdgeFade(navRef)
@@ -628,7 +674,7 @@ export function Sidebar({ collapsed, onToggle, onOverlayClick, onLogout, session
      mid-journey. */
   const [flyout, setFlyout] = useState(null)
   const flyoutTimer = useRef(null)
-  const openFlyout = useCallback((e) => {
+  const openFlyout = useCallback((e, groupItems) => {
     if (!railActive) return
     clearTimeout(flyoutTimer.current)
     const r = e.currentTarget.getBoundingClientRect()
@@ -637,8 +683,9 @@ export function Sidebar({ collapsed, onToggle, onOverlayClick, onLogout, session
     // it never runs off the bottom of a short window.
     const alignedTop = r.top + r.height / 2 - (FLYOUT_BORDER + FLYOUT_PAD + FLYOUT_ITEM_H / 2)
     setFlyout({
-      top: Math.max(8, Math.min(alignedTop, window.innerHeight - FLYOUT_H - 12)),
+      top: Math.max(8, Math.min(alignedTop, window.innerHeight - flyoutHeight(groupItems.length) - 12)),
       leaving: false,
+      items: groupItems,
     })
   }, [railActive])
   const closeFlyout = useCallback(() => {
@@ -662,6 +709,25 @@ export function Sidebar({ collapsed, onToggle, onOverlayClick, onLogout, session
     hideTip()
     setFlyout(null)
     if (onOverlayClick) onOverlayClick()
+  }
+
+  function renderItem(item) {
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+        onClick={handleNav}
+        data-tip={item.label}
+        onMouseEnter={showTip}
+        onMouseLeave={hideTip}
+      >
+        <span className="nav-icon">
+          <SidebarIcon name={item.icon} size={20} />
+        </span>
+        <span className="nav-label">{item.label}</span>
+      </NavLink>
+    )
   }
 
   return (
@@ -691,37 +757,27 @@ export function Sidebar({ collapsed, onToggle, onOverlayClick, onLogout, session
               <img src="/dikho-logo.svg" alt="" aria-hidden="true" />
             </span>
           </div>
+          {/* onOverlayClick is set only on phones, where this is a drawer
+              and the button simply closes it. */}
           <button
             type="button"
             className="sidebar-toggle"
             onClick={onToggle}
             aria-expanded={!collapsed}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={onOverlayClick ? 'Close menu' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={onOverlayClick ? 'Close menu' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <SidebarIcon name={collapsed ? 'panelExpand' : 'panelCollapse'} size={22} />
+            <SidebarIcon name={onOverlayClick ? 'close' : collapsed ? 'panelExpand' : 'panelCollapse'} size={22} />
           </button>
         </div>
 
         <nav className="sidebar-nav" ref={navRef} data-fade={fade}>
-          {items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-              onClick={handleNav}
-              data-tip={item.label}
-              onMouseEnter={showTip}
-              onMouseLeave={hideTip}
-            >
-              <span className="nav-icon">
-                <SidebarIcon name={item.icon} size={20} />
-              </span>
-              <span className="nav-label">{item.label}</span>
-            </NavLink>
-          ))}
+          {items.map(renderItem)}
 
-          {whatsappItems.length > 0 && <WhatsAppGroup
+          {whatsappItems.length > 0 && <NavGroup
+            label="WhatsApp"
+            icon="whatsapp"
+            base="/whatsapp"
             items={whatsappItems}
             collapsed={collapsed}
             onNavigate={handleNav}
@@ -730,6 +786,21 @@ export function Sidebar({ collapsed, onToggle, onOverlayClick, onLogout, session
             onOpenFlyout={openFlyout}
             onCloseFlyout={closeFlyout}
           />}
+
+          {emailItems.length > 0 && <NavGroup
+            label="Email"
+            icon="mail"
+            base="/email"
+            items={emailItems}
+            collapsed={collapsed}
+            onNavigate={handleNav}
+            onShowTip={showTip}
+            onHideTip={hideTip}
+            onOpenFlyout={openFlyout}
+            onCloseFlyout={closeFlyout}
+          />}
+
+          {adminItems.map(renderItem)}
         </nav>
 
         <SidebarAccount
@@ -758,7 +829,7 @@ export function Sidebar({ collapsed, onToggle, onOverlayClick, onLogout, session
           onMouseEnter={keepFlyout}
           onMouseLeave={closeFlyout}
         >
-          {whatsappItems.map((item) => (
+          {flyout.items.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -773,5 +844,26 @@ export function Sidebar({ collapsed, onToggle, onOverlayClick, onLogout, session
         </div>
       )}
     </>
+  )
+}
+
+/* Phones only (CSS hides it above 768px). The drawer slides fully off screen
+   on a phone, and its own toggle went with it, so without this bar there was
+   no way to open the menu at all. Sits above the workspace, so every page
+   keeps its own header and the inbox still fills the rest of the screen. */
+export function MobileTopBar({ menuOpen, onMenu }) {
+  return (
+    <header className="mobile-topbar">
+      <button
+        type="button"
+        className="mobile-topbar-menu"
+        onClick={onMenu}
+        aria-expanded={menuOpen}
+        aria-label="Open menu"
+      >
+        <SidebarIcon name="menu" size={22} />
+      </button>
+      <img className="mobile-topbar-logo" src="/dikho-logo.svg" alt="Dikho" />
+    </header>
   )
 }

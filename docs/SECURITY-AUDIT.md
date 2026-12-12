@@ -1,6 +1,6 @@
 # Security Audit and Hardening Plan
 
-Last reviewed: 2026-10-05
+Last reviewed: 2026-10-21
 
 This document records the repository-level security review. It contains no
 credential values, account identifiers, database identifiers, production user
@@ -47,7 +47,7 @@ effective production behavior is verified.
 
 ### Found live on 2026-10-05 (read-only checks)
 
-#### P0: open sign-up made every session untrusted (fixed in code; dashboard toggle pending)
+#### P0: open sign-up made every session untrusted (fixed and deployed; sign-up confirmed off in production 2026-11-20)
 
 `/auth/v1/settings` reported `disable_signup: false` with email and phone
 enabled. Anyone with the publishable key could create and confirm an account
@@ -120,13 +120,16 @@ unknown) is forced to download in a CSP sandbox.
 
 ### P2: defense in depth
 
-#### Browser security headers (fixed in code; CSP report-only)
+#### Browser security headers (fixed in code; CSP enforced from 2026-11-22)
 
 The build writes `dist/_headers` for Pages: a hash-based CSP without
 `unsafe-inline` (inline handlers were removed from `index.html`),
-`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`,
-HSTS and COOP. The CSP starts as `Content-Security-Policy-Report-Only`; set
-`CSP_MODE=enforce` after a clean pass through the signed-in screens. API
+`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`
+(every listed feature off, except the microphone for the CRM's own origin, which
+inbox voice notes need; a cross-origin frame cannot get it even through `allow=`),
+HSTS and COOP. The CSP ran report-only first and is enforced by default since
+2026-11-22, after the public pages and every preview harness screen showed no
+violations; `CSP_MODE=report-only` is the rollback. API
 responses carry `nosniff` and `Referrer-Policy: no-referrer`.
 
 #### Personal data in logs (fixed in code)
@@ -147,6 +150,41 @@ check and media serving headers/ranges. CI runs `npm audit --omit=dev
 --audit-level=high`, and Dependabot opens weekly update PRs. Still missing:
 automated RLS/Storage tests in CI (the matrix was run by hand on a local
 database) and public budget exhaustion tests.
+
+### Email Hub review (2026-10-21, branch `claude/wizardly-maxwell-k00757`)
+
+A security review of the Email Hub branch (routes, services, both migrations
+and the screens) found one exploitable issue, fixed on the branch before any
+rollout.
+
+#### High: a forwarded Google consent link connected the colleague's mailbox to the sender (fixed in code)
+
+The OAuth return completed the connection on its own, trusting the state to
+say who it was for. The state says who *started*, not who consented: a staff
+member with `email_inbox.view` could start a connection, send the Google link
+to a colleague ("connect your mailbox here"), and if the colleague clicked
+Allow, the colleague's Gmail (read and send) became the sender's personal
+mailbox. Fix: the return (`GET /oauth/google/callback`) now only hands the
+browser to the dashboard (`/email/connect`), which completes through
+`POST /oauth/google/complete` with its own session; `em_take_state` consumes
+the state, refuses anyone but its starter before the code is exchanged, and
+audits the attempt (`email_mailbox.connect_refused`). As defence in depth a
+personal mailbox cannot be another staff member's sign-in address, and a
+shared mailbox cannot be created for one. Tests: `tests/email-api.test.js`
+(refusal never exchanges the code) and `supabase/tests/email_hub_mailboxes.sql`
+(refused, consumed, audited; a mutation removing the check fails the suite).
+
+Also tightened during the review: composer recipient suggestions now apply
+the same "personal mailbox owner still active" rule as reading; unsubscribe
+links signed before a token-key rotation keep working while
+`EMAIL_TOKEN_KEY_PREVIOUS` is set.
+
+Also tightened: an approver who also holds `email_campaigns.create` and was
+the last to edit a campaign can no longer approve it after a colleague
+submits it (`em_decide_campaign` now excludes the writer, the last editor and
+the submitter). Remaining, by design: an earlier editor whose wording was
+later edited again by someone else is not tracked; the approval still covers
+the exact content shown in the preview.
 
 ## Removal and cleanup recommendations
 
@@ -171,7 +209,7 @@ database) and public budget exhaustion tests.
 - [ ] All upload and import paths enforce byte and type limits.
 - [ ] API endpoints have an authorization matrix and corresponding tests.
 - [ ] Browser security headers are present on production responses.
-- [ ] The CSP is enforced (not report-only).
+- [x] The CSP is enforced (not report-only); live once the 2026-11-22 change deploys.
 - [ ] Log samples contain no tokens, OTPs, message bodies or unnecessary PII.
 - [x] `npm audit --omit=dev` reports no unaccepted production advisory
       (0 on 2026-10-05; now also a CI job).

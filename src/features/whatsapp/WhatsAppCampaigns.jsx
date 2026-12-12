@@ -1,14 +1,17 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { apiGet } from '../../lib/api'
 import { CampaignWizard } from './CampaignWizard'
 import { CampaignUnsent } from './CampaignUnsent'
 import { Alert, Badge, EmptyState, PageHeader, Panel, Table, Td, Th } from './ui'
+import { sentenceCase } from './labels'
 import { useAccess } from '../../lib/access'
 
 const STATUS_TONE = {
   completed: 'success',
   sending: 'info',
+  stopped: 'warn',
   failed: 'danger',
   draft: 'neutral',
 }
@@ -21,9 +24,12 @@ function formatDate(value) {
   })
 }
 
-export default function WhatsAppCampaigns() {
+// startCreating: opened at /whatsapp/campaigns/new, straight into the wizard. When it
+// finishes, the list's own route takes over (in the app, the native list).
+export default function WhatsAppCampaigns({ startCreating = false }) {
   const { can } = useAccess()
-  const [creating, setCreating] = useState(false)
+  const navigate = useNavigate()
+  const [creating, setCreating] = useState(startCreating)
   const [campaigns, setCampaigns] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -42,21 +48,26 @@ export default function WhatsAppCampaigns() {
 
   useEffect(() => { load() }, [load])
 
-  if (creating) {
+  // Checked here, not when starting: permissions can arrive after the first draw.
+  if (creating && can('campaigns.send')) {
     return (
-      <>
+      <div className="wa-page">
         <PageHeader
           title="New campaign"
           subtitle="Pick an audience, choose an approved template, preview it, then send."
         />
-        <CampaignWizard onDone={() => { setCreating(false); load() }} />
-      </>
+        <CampaignWizard onDone={() => {
+          if (startCreating) { navigate('/whatsapp/campaigns', { replace: true }); return }
+          setCreating(false)
+          load()
+        }} />
+      </div>
     )
   }
 
   return (
-    <>
-      <PageHeader title="Campaigns" subtitle="Every bulk send, with live delivery and read counts.">
+    <div className="wa-page">
+      <PageHeader title="Campaigns" subtitle="Every bulk send, with live delivery and read counts. Open one to see how it did.">
         {can('campaigns.send') && (
           <button type="button" className="primary-button" onClick={() => setCreating(true)}>
             <Icon name="plus" size={16} /> New campaign
@@ -97,11 +108,15 @@ export default function WhatsAppCampaigns() {
 
               return (
                 <Fragment key={campaign.id}>
-                  <tr className="transition-colors hover:bg-brand-soft">
-                    <Td className="font-semibold">{campaign.name}</Td>
+                  <tr className="transition-colors hover:bg-line-soft">
+                    <Td className="font-medium">
+                      <Link to={`/whatsapp/campaigns/${campaign.id}`} className="text-brand-ink no-underline hover:underline" title="See how this campaign did">
+                        {campaign.name}
+                      </Link>
+                    </Td>
                     <Td className="text-muted">{campaign.template_name}</Td>
                     <Td tight>
-                      <Badge tone={STATUS_TONE[campaign.status] ?? 'neutral'}>{campaign.status}</Badge>
+                      <Badge tone={STATUS_TONE[campaign.status] ?? 'neutral'}>{sentenceCase(campaign.status)}</Badge>
                     </Td>
                     <Td tight>{campaign.sent_count} / {campaign.total_count}</Td>
                     <Td tight className={outstanding > 0 ? 'text-danger' : 'text-muted'}>
@@ -114,7 +129,7 @@ export default function WhatsAppCampaigns() {
                           aria-expanded={isOpen}
                           title="Show who hasn't received this campaign"
                           className="inline-flex items-center gap-1 rounded-full border border-line
-                            px-2 py-0.5 text-[11px] font-semibold text-brand transition
+                            px-2 py-0.5 text-[11px] font-medium text-brand-ink transition
                             hover:border-brand hover:bg-brand-soft dark:text-[#5ba0e0]"
                         >
                           {outstanding}
@@ -137,6 +152,6 @@ export default function WhatsAppCampaigns() {
           </Table>
         )}
       </Panel>
-    </>
+    </div>
   )
 }
